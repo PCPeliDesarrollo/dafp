@@ -36,6 +36,7 @@ import {
 import { readAlbaranImage } from "@/lib/albaran-ai.functions";
 import { getVentasStore, useVentasImport } from "@/lib/ventas-store";
 import { useEmpresa } from "@/lib/empresa";
+import { PcpCuotasImport } from "./PcpCuotasImport";
 
 
 
@@ -110,6 +111,7 @@ function fingerprint(p: ParsedAlbaran): string {
 
 export function OcrPasteZone() {
   const empresa = useEmpresa();
+  const [formatoCuotas, setFormatoCuotas] = useState(false);
   const ventasStore = getVentasStore(empresa);
   const { rows } = useVentasImport(empresa);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
@@ -206,6 +208,7 @@ export function OcrPasteZone() {
   // Ctrl+V / Cmd+V global paste
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
+      if (empresa === "pcp" && formatoCuotas) return;
       const items = e.clipboardData?.items;
       if (!items) return;
       for (const it of Array.from(items)) {
@@ -221,7 +224,7 @@ export function OcrPasteZone() {
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [handleFile]);
+  }, [handleFile, empresa, formatoCuotas]);
 
   const save = async () => {
     if (status.kind !== "parsed") return;
@@ -281,6 +284,10 @@ export function OcrPasteZone() {
 
   const reset = () => setStatus({ kind: "idle" });
 
+  if (empresa === "pcp" && formatoCuotas) {
+    return <PcpCuotasImport onBack={() => setFormatoCuotas(false)} />;
+  }
+
   return (
     <Card className="gradient-card border-border/50 shadow-elevated">
       <CardContent className="p-6">
@@ -293,6 +300,11 @@ export function OcrPasteZone() {
               Detecta <b>PVP</b>, <b>PVD</b>, <b>ENTREGA</b>, <b>TPV</b> y <b>BANCO</b>.
             </p>
           </div>
+          {empresa === "pcp" && (
+            <Button variant="outline" disabled={status.kind === "ocr" || status.kind === "saving"} onClick={() => setFormatoCuotas(true)}>
+              Captura de cuotas PCP
+            </Button>
+          )}
           <Button
             type="button"
             variant="default"
@@ -567,6 +579,9 @@ export function OcrPasteZone() {
                           {new Date(`${r.fecha}T00:00:00`).toLocaleDateString("es-ES")}
                         </p>
                         <p className="truncate text-muted-foreground">{r.id}</p>
+                        {r.id.startsWith("cuota-pcp-") && (
+                          <p className="text-muted-foreground">{r.cliente} · {r.metodo_pago === "tpv" ? "Tarjeta · importe pendiente" : "Efectivo"}</p>
+                        )}
                       </div>
                       <div className="flex items-center gap-3 tabular-nums">
                         <span>

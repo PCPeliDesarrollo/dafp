@@ -11,3 +11,6 @@
 - [x] Mostrar claramente la periodicidad y la fecha de los pagos trimestrales y bimestrales.
 - [x] Pedir confirmación antes de borrar gastos, movimientos de KPI, cierres y aportaciones.
 - [x] Verificar cancelar (no borra) y confirmar (borra) en cada uno de esos sitios.
+
+- [x] Añadir importación de capturas de cuotas PCP con fecha de cabecera y ceros como tarjeta sin importe.
+- [x] Verificar lectura y desglose de la captura real, guardado simulado y reglas de reimportación sin duplicados.
