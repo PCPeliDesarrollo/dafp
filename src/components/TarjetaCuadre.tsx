@@ -9,6 +9,7 @@ import { parseBankFile } from "@/lib/bank-file";
 import {
   cobrosFacturacionComercio,
   cuadrarTarjetas,
+  DIAS_CERCANOS,
   esCambio,
   filaTarjeta,
   type CobrosPorDia,
@@ -49,8 +50,10 @@ async function calcular(cobros: CobrosPorDia) {
   const fechas = [...cobros.porDia.keys()].sort();
   const desde = fechas[0]!;
   const hasta = fechas[fechas.length - 1]!;
+  const mover = (f: string, n: number) =>
+    new Date(Date.parse(f) + n * 86_400_000).toISOString().slice(0, 10);
   const [fjv, pcp, cierres] = await Promise.all([
-    leerTarjeta("ventas", desde, hasta),
+    leerTarjeta("ventas", mover(desde, -DIAS_CERCANOS), mover(hasta, DIAS_CERCANOS)),
     leerTarjeta("ventas_pcp", desde, hasta),
     supabase.from("cierres_mensuales").select("anio, mes").eq("empresa", "fjv"),
   ]);

@@ -13,7 +13,7 @@ const MARGEN_FALTA = 0.5;
 /** El banco ingresa el cobro menos un 0,5 % de comisión. */
 const COMISION = 0.005;
 /** Un cobro puede llegar al banco con la fecha de un día cercano. */
-const DIAS_CERCANOS = 3;
+export const DIAS_CERCANOS = 3;
 /** Céntimos de redondeo al descontar la comisión cobro a cobro. */
 const CENTIMOS = 0.1;
 
@@ -90,7 +90,9 @@ export function cuadrarTarjetas(
 
   const fechas = new Set(fechasBanco);
   for (const v of ventas) {
-    if (v.tpv > 0 && v.fecha >= desde && v.fecha <= hasta) fechas.add(v.fecha);
+    // También unos días antes y después: su cobro puede estar dentro del extracto.
+    const fuera = v.fecha < desde ? distancia(v.fecha, desde) : v.fecha > hasta ? distancia(v.fecha, hasta) : 0;
+    if (v.tpv > 0 && fuera <= DIAS_CERCANOS) fechas.add(v.fecha);
   }
 
   const dias = [...fechas].sort().map((fecha) => {
@@ -111,7 +113,12 @@ export function cuadrarTarjetas(
   });
   const asignados = repartirSueltos(dias, porDia, mesesCerrados);
 
-  return dias.map((d): DiaCuadre => {
+  // Un día de fuera del extracto solo interesa si su cobro está dentro.
+  const visibles = dias.filter(
+    (d) => (d.fecha >= desde && d.fecha <= hasta) || asignados.has(d.fecha),
+  );
+
+  return visibles.map((d): DiaCuadre => {
     const falta = round2(d.cobrado - d.anotado - d.otrosDias.reduce((a, o) => a + o.importe, 0));
     const base = { ...d, nuevo: 0 };
 
@@ -147,6 +154,9 @@ function repartirSueltos(
   const sueltos = dias
     .filter((d) => !porDia.has(d.fecha) && d.anotado > 0)
     .sort((a, b) => b.anotado - a.anotado);
+  const fechasBanco = [...porDia.keys()].sort();
+  const desde = fechasBanco[0]!;
+  const hasta = fechasBanco[fechasBanco.length - 1]!;
   const libre = (d: Dia) =>
     d.cobrado - d.anotado - d.otrosDias.reduce((a, o) => a + o.importe, 0);
 
@@ -154,6 +164,8 @@ function repartirSueltos(
   for (const exacto of [true, false]) {
     for (const suelto of sueltos) {
       if (asignados.has(suelto.fecha)) continue;
+      // Fuera del extracto puede estar aún sin ingresar: solo si encaja exacto.
+      if (!exacto && (suelto.fecha < desde || suelto.fecha > hasta)) continue;
       const destino = dias
         .filter(
           (d) =>
@@ -190,4 +202,41 @@ export function filaTarjeta(d: DiaCuadre): VentaRow {
     banco_amount: 0,
     canje_amount: 0,
   };
+}
+
+type Anotada = { id: string; fecha: string; tpv: number };
+
+/**
+ * Un albarán apuntado después del cuadre ya está en el apunte del banco de ese
+ * día: se descuenta de él. `antes` es lo que esas mismas ventas tenían guardado.
+ */
+export function descontarDelCuadre(
+  nuevas: Anotada[],
+  antes: Anotada[],
+  cuadre: VentaTarjeta[],
+): { cambios: (VentaTarjeta & { descontado: number })[]; revisar: string[] } {
+  const extra = new Map<string, number>();
+  for (const v of nuevas) {
+    if (v.id.startsWith(PREFIJO_TARJETA)) continue;
+    const previa = antes.find((a) => a.id === v.id && a.fecha === v.fecha);
+    const mas = v.tpv - (previa?.tpv ?? 0);
+    if (mas > 0.005) extra.set(v.fecha, round2((extra.get(v.fecha) ?? 0) + mas));
+  }
+
+  const cambios: (VentaTarjeta & { descontado: number })[] = [];
+  const revisar = new Set<string>();
+  for (const [fecha, importe] of extra) {
+    const apunte = cuadre.find((c) => c.id === `${PREFIJO_TARJETA}${fecha}`);
+    if (apunte) {
+      const resto = round2(apunte.tpv - importe);
+      const tpv = resto > MARGEN_FALTA ? resto : 0;
+      cambios.push({ ...apunte, tpv, descontado: round2(apunte.tpv - tpv) });
+      if (importe - apunte.tpv <= MARGEN_FALTA) continue;
+    }
+    // Puede estar sumado al cobro de un día cercano: lo decide el extracto.
+    for (const c of cuadre) {
+      if (c.fecha !== fecha && distancia(c.fecha, fecha) <= DIAS_CERCANOS) revisar.add(c.fecha);
+    }
+  }
+  return { cambios, revisar: [...revisar].sort() };
 }

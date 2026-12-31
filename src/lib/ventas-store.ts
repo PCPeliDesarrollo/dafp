@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { VentaRow } from "./dashboard-mock";
+import { getMetodoBreakdown } from "./albaran-parser";
+import { DIAS_CERCANOS, PREFIJO_TARJETA, descontarDelCuadre } from "./facturacion-comercio";
 import { EMPRESAS, type EmpresaKey } from "./empresa";
 
 type Snapshot = {
@@ -14,6 +17,52 @@ function sortRows(rows: VentaRow[]): VentaRow[] {
   return rows.slice().sort((a, b) =>
     a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0,
   );
+}
+
+const eur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+const dia = (f: string) => f.split("-").reverse().join("/");
+
+/**
+ * Antes de guardar albaranes en FJV: qué apuntes del cuadre con el banco hay que
+ * rebajar para que su cobro con tarjeta no cuente dos veces.
+ */
+async function prepararDescuento(rows: VentaRow[]) {
+  const nuevas = rows
+    .filter((r) => !r.id.startsWith(PREFIJO_TARJETA))
+    .map((r) => ({ id: r.id, fecha: r.fecha, tpv: getMetodoBreakdown(r).tpv }))
+    .filter((r) => r.tpv > 0);
+  if (!nuevas.length) return null;
+  const fechas = nuevas.map((r) => Date.parse(r.fecha)).sort((a, b) => a - b);
+  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const margen = DIAS_CERCANOS * 86_400_000;
+  const columnas =
+    "id, fecha, total_venta, metodo_pago, pvd, efectivo_amount, tpv_amount, banco_amount, canje_amount";
+  const leida = (r: any) => ({
+    id: r.id as string,
+    fecha: r.fecha as string,
+    tpv: getMetodoBreakdown(r).tpv,
+    pvd: r.pvd != null ? Number(r.pvd) : null,
+  });
+
+  const cuadre = await supabase
+    .from("ventas")
+    .select(columnas)
+    .like("id", `${PREFIJO_TARJETA}%`)
+    .gte("fecha", iso(fechas[0]! - margen))
+    .lte("fecha", iso(fechas[fechas.length - 1]! + margen));
+  if (cuadre.error) throw cuadre.error;
+  if (!cuadre.data.length) return null;
+
+  const antes: ReturnType<typeof leida>[] = [];
+  for (let i = 0; i < nuevas.length; i += 100) {
+    const res = await supabase
+      .from("ventas")
+      .select(columnas)
+      .in("id", nuevas.slice(i, i + 100).map((r) => r.id));
+    if (res.error) throw res.error;
+    antes.push(...res.data.map(leida));
+  }
+  return descontarDelCuadre(nuevas, antes, cuadre.data.map(leida));
 }
 
 function createVentasStore(empresa: EmpresaKey) {
@@ -126,6 +175,9 @@ function createVentasStore(empresa: EmpresaKey) {
     ): Promise<{ added: number; updated: number; total: number }> => {
       ensureLoaded();
 
+      // La «facturación comercio» del banco es del datáfono de FJV.
+      const descuento = table === "ventas" ? await prepararDescuento(rows) : null;
+
       const ids = rows.map((r) => r.id);
       const existing = new Set(
         snapshot.rows?.filter((r) => ids.includes(r.id)).map((r) => r.id) ?? [],
@@ -160,6 +212,34 @@ function createVentasStore(empresa: EmpresaKey) {
       const map = new Map<string, VentaRow>();
       for (const r of snapshot.rows ?? []) map.set(r.id, r);
       for (const r of rows) map.set(r.id, r);
+
+      for (const c of descuento?.cambios ?? []) {
+        const beneficio = c.pvd != null ? Math.round((c.tpv - c.pvd) * 100) / 100 : 0;
+        const valores = { total_venta: c.tpv, pvp: c.tpv, tpv_amount: c.tpv, beneficio };
+        const res = c.tpv
+          ? await supabase.from("ventas").update(valores).eq("id", c.id)
+          : await supabase.from("ventas").delete().eq("id", c.id);
+        if (res.error) {
+          console.error("Error ajustando el cuadre con tarjeta:", res.error);
+          toast.warning(
+            `No se pudo ajustar el cobro del banco del ${dia(c.fecha)}: vuelve a subir el extracto`,
+          );
+          continue;
+        }
+        const previa = map.get(c.id);
+        if (!c.tpv) map.delete(c.id);
+        else if (previa) map.set(c.id, { ...previa, ...valores });
+        toast.info(
+          `${eur.format(c.descontado)} con tarjeta del ${dia(c.fecha)} ya estaban apuntados desde el banco: descontados para no contarlos dos veces` +
+            (!c.tpv && c.pvd != null ? `. Se ha quitado también su PVD de ${eur.format(c.pvd)}` : ""),
+        );
+      }
+      if (descuento?.revisar.length) {
+        toast.warning(
+          `Hay cobros del banco cerca de esa fecha (${descuento.revisar.map(dia).join(", ")}): vuelve a subir el extracto para que no se cuente dos veces`,
+          { duration: 15000 },
+        );
+      }
 
       snapshot = {
         rows: sortRows(Array.from(map.values())),

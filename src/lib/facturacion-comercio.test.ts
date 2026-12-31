@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   cobrosFacturacionComercio,
   cuadrarTarjetas,
+  descontarDelCuadre,
   filaTarjeta,
   type VentaTarjeta,
 } from "./facturacion-comercio";
@@ -84,4 +85,25 @@ test("no duplica tarjeta anotada con la fecha de un día cercano", () => {
   assert.deepEqual(nuevos, {
     "10": 2.99, "11": 0, "12": 61.5, "14": 1799.99, "16": 0, "17": 0, "18": 0,
   });
+});
+
+test("el albarán apuntado después del cuadre se descuenta una sola vez", () => {
+  const cuadre = [{ id: "tarjeta-banco-2026-12-28", fecha: "2026-12-28", tpv: 373.31, pvd: null }];
+  const alb = { id: "alb-9", fecha: "2026-12-28", tpv: 100 };
+  assert.equal(descontarDelCuadre([alb], [], cuadre).cambios[0]!.tpv, 273.31);
+  assert.deepEqual(descontarDelCuadre([alb], [alb], cuadre).cambios, []);
+  const otroDia = descontarDelCuadre([{ ...alb, fecha: "2026-12-26" }], [], cuadre);
+  assert.deepEqual(otroDia, { cambios: [], revisar: ["2026-12-28"] });
+});
+
+test("cuenta el albarán del día siguiente al último cobro del extracto", () => {
+  const dias = cuadrarTarjetas(
+    new Map([["2026-12-16", 18.66]]),
+    [
+      { id: "a", fecha: "2026-12-16", tpv: 12, pvd: null },
+      { id: "b", fecha: "2026-12-17", tpv: 6.75, pvd: null },
+    ],
+    new Set(),
+  );
+  assert.equal(dias[0]!.nuevo, 0);
 });
