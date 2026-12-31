@@ -15,3 +15,5 @@
 - [x] Añadir importación de capturas de cuotas PCP con fecha de cabecera y ceros como tarjeta sin importe.
 - [x] Verificar lectura y desglose de la captura real, guardado simulado y reglas de reimportación sin duplicados.
 - [x] Cuadrar en FJV la facturación comercio del banco con el TPV de los albaranes (revisión antes de guardar, sin comercial ni beneficio).
+- [x] Cuadre con tarjeta: contar la comisión del 0,5 % y no duplicar cobros anotados en días cercanos.
+- [ ] Guardar los cobros con tarjeta de diciembre que faltan en FJV (espera la confirmación del usuario).

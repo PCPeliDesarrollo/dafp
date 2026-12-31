@@ -25,7 +25,7 @@ test("suma la facturación comercio por fecha de venta, no por fecha del banco",
 test("solo añade lo que no está ya anotado en albaranes", () => {
   const [d] = cuadrarTarjetas(banco, [albaran], new Set());
   assert.equal(d!.accion, "anadir");
-  assert.equal(d!.nuevo, 207.22);
+  assert.equal(d!.nuevo, 208.35); // 224,62 del banco son 225,75 cobrados
 });
 
 test("volver a subir el extracto no suma dos veces", () => {
@@ -41,14 +41,14 @@ test("si luego llega el albarán, el apunte se reduce conservando el PVD", () =>
   const nuevoAlbaran = { id: "alb-2", fecha: "2026-07-08", tpv: 100, pvd: 10 };
   const [d] = cuadrarTarjetas(banco, [albaran, nuevoAlbaran, previo], new Set());
   assert.equal(d!.accion, "actualizar");
-  assert.equal(filaTarjeta(d!).tpv_amount, 107.22);
-  assert.equal(filaTarjeta(d!).beneficio, 57.22);
+  assert.equal(filaTarjeta(d!).tpv_amount, 108.35);
+  assert.equal(filaTarjeta(d!).beneficio, 58.35);
 });
 
 test("cuenta como cobro con tarjeta, a nadie y sin beneficio", () => {
   const fila = filaTarjeta(cuadrarTarjetas(banco, [], new Set())[0]!);
   assert.equal(fila.empleado, "Banco");
-  assert.equal(fila.tpv_amount, 224.62);
+  assert.equal(fila.tpv_amount, 225.75);
   assert.equal(fila.efectivo_amount, 0);
   assert.equal(fila.beneficio, 0);
   assert.equal(fila.pvd, null);
@@ -64,4 +64,24 @@ test("si los albaranes superan al banco solo se avisa; la comisión no es exceso
     cuadrarTarjetas(banco, [{ ...albaran, tpv }], new Set())[0]!.accion;
   assert.equal(de(245.86), "exceso");
   assert.equal(de(225.3), "cuadra");
+});
+
+test("no duplica tarjeta anotada con la fecha de un día cercano", () => {
+  const extracto = new Map([
+    ["2026-12-10", 156.9],
+    ["2026-12-12", 345.76],
+    ["2026-12-14", 2735.94],
+    ["2026-12-16", 18.66],
+    ["2026-12-18", 561.04],
+  ]);
+  const v = (fecha: string, tpv: number) => ({ id: `alb-${fecha}`, fecha, tpv, pvd: null });
+  const dias = cuadrarTarjetas(
+    extracto,
+    [v("2026-12-10", 154.7), v("2026-12-18", 563.9), v("2026-12-11", 570.8), v("2026-12-12", 286), v("2026-12-14", 378.9), v("2026-12-16", 12), v("2026-12-17", 6.75)],
+    new Set(),
+  );
+  const nuevos = Object.fromEntries(dias.map((d) => [d.fecha.slice(8), d.nuevo]));
+  assert.deepEqual(nuevos, {
+    "10": 2.99, "11": 0, "12": 61.5, "14": 1799.99, "16": 0, "17": 0, "18": 0,
+  });
 });

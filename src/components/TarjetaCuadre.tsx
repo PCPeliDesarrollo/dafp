@@ -193,8 +193,14 @@ export function TarjetaCuadre() {
                         <span className="min-w-0 flex-1">
                           <span className="block font-medium tabular-nums">{dia(d.fecha)}</span>
                           <span className="block text-muted-foreground">
-                            Banco {eur.format(d.banco)} · Ya anotado {eur.format(d.anotado)}
+                            Banco {eur.format(d.banco)} (cobrado {eur.format(d.cobrado)}) · Ya
+                            anotado {eur.format(d.anotado)}
                           </span>
+                          {d.otrosDias.map((o) => (
+                            <span key={o.fecha} className="block text-muted-foreground">
+                              Incluye {eur.format(o.importe)} anotados el {dia(o.fecha)}
+                            </span>
+                          ))}
                           {d.pvd != null && (
                             <span className="block font-medium text-destructive">
                               {d.accion === "quitar"

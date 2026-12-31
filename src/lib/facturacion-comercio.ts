@@ -10,6 +10,12 @@ const CONCEPTO_COMERCIO = /(facturacion(?: de)? comercio|liquidacion comercio)/;
 
 /** Céntimos de redondeo que no merecen un apunte. */
 const MARGEN_FALTA = 0.5;
+/** El banco ingresa el cobro menos un 0,5 % de comisión. */
+const COMISION = 0.005;
+/** Un cobro puede llegar al banco con la fecha de un día cercano. */
+const DIAS_CERCANOS = 3;
+/** Céntimos de redondeo al descontar la comisión cobro a cobro. */
+const CENTIMOS = 0.1;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -50,8 +56,12 @@ export type AccionCuadre =
 export type DiaCuadre = {
   fecha: string;
   banco: number;
+  /** Lo que pagaron los clientes: el ingreso del banco más la comisión. */
+  cobrado: number;
   /** Tarjeta ya anotada en albaranes e ingresos a mano. */
   anotado: number;
+  /** Tarjeta anotada otro día que ha llegado al banco con esta fecha. */
+  otrosDias: { fecha: string; importe: number }[];
   /** Importe del apunte de cuadre que ya existía. */
   actual: number | null;
   /** Importe que debe tener el apunte de cuadre. */
@@ -83,39 +93,84 @@ export function cuadrarTarjetas(
     if (v.tpv > 0 && v.fecha >= desde && v.fecha <= hasta) fechas.add(v.fecha);
   }
 
-  return [...fechas].sort().map((fecha) => {
-    const banco = porDia.get(fecha) ?? 0;
+  const dias = [...fechas].sort().map((fecha) => {
     const delDia = ventas.filter((v) => v.fecha === fecha);
     const previo = delDia.find((v) => v.id === `${PREFIJO_TARJETA}${fecha}`);
-    const anotado = round2(
-      delDia.filter((v) => !v.id.startsWith(PREFIJO_TARJETA)).reduce((a, v) => a + v.tpv, 0),
-    );
-    const falta = round2(banco - anotado);
-    const base = {
+    const banco = porDia.get(fecha) ?? 0;
+    return {
       fecha,
       banco,
-      anotado,
+      cobrado: round2(banco / (1 - COMISION)),
+      anotado: round2(
+        delDia.filter((v) => !v.id.startsWith(PREFIJO_TARJETA)).reduce((a, v) => a + v.tpv, 0),
+      ),
+      otrosDias: [] as DiaCuadre["otrosDias"],
       actual: previo ? previo.tpv : null,
-      nuevo: 0,
       pvd: previo?.pvd ?? null,
     };
+  });
+  const asignados = repartirSueltos(dias, porDia, mesesCerrados);
 
-    if (mesesCerrados.has(fecha.slice(0, 7))) return { ...base, accion: "cerrado" as const };
+  return dias.map((d): DiaCuadre => {
+    const falta = round2(d.cobrado - d.anotado - d.otrosDias.reduce((a, o) => a + o.importe, 0));
+    const base = { ...d, nuevo: 0 };
+
+    if (mesesCerrados.has(d.fecha.slice(0, 7))) return { ...base, accion: "cerrado" };
     // Sin línea del banco ese día no se borra ni se crea nada.
-    if (!porDia.has(fecha)) return { ...base, accion: "sin-banco" as const };
+    if (!porDia.has(d.fecha)) {
+      return { ...base, accion: asignados.has(d.fecha) ? "cuadra" : "sin-banco" };
+    }
     if (falta > MARGEN_FALTA) {
-      const accion: AccionCuadre = !previo
-        ? "anadir"
-        : round2(previo.tpv) === falta
-          ? "hecho"
-          : "actualizar";
+      const accion: AccionCuadre =
+        d.actual == null ? "anadir" : round2(d.actual) === falta ? "hecho" : "actualizar";
       return { ...base, nuevo: falta, accion };
     }
-    if (previo) return { ...base, accion: "quitar" as const };
-    // El banco descuenta comisión (~0,3 %): no cuenta como exceso.
-    const exceso = -falta > Math.max(1, anotado * 0.01);
-    return { ...base, accion: exceso ? ("exceso" as const) : ("cuadra" as const) };
+    if (d.actual != null) return { ...base, accion: "quitar" };
+    return { ...base, accion: -falta > 1 ? "exceso" : "cuadra" };
   });
+}
+
+type Dia = Pick<DiaCuadre, "fecha" | "cobrado" | "anotado" | "otrosDias">;
+
+const distancia = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+
+/**
+ * La tarjeta anotada un día sin línea del banco se descuenta de un día cercano
+ * al que le sobre ese dinero, para no apuntarlo dos veces.
+ */
+function repartirSueltos(
+  dias: Dia[],
+  porDia: Map<string, number>,
+  mesesCerrados: Set<string>,
+): Set<string> {
+  const asignados = new Set<string>();
+  const sueltos = dias
+    .filter((d) => !porDia.has(d.fecha) && d.anotado > 0)
+    .sort((a, b) => b.anotado - a.anotado);
+  const libre = (d: Dia) =>
+    d.cobrado - d.anotado - d.otrosDias.reduce((a, o) => a + o.importe, 0);
+
+  // Primero los que encajan exactos, para que otro importe no les quite el sitio.
+  for (const exacto of [true, false]) {
+    for (const suelto of sueltos) {
+      if (asignados.has(suelto.fecha)) continue;
+      const destino = dias
+        .filter(
+          (d) =>
+            porDia.has(d.fecha) &&
+            !mesesCerrados.has(d.fecha.slice(0, 7)) &&
+            distancia(d.fecha, suelto.fecha) <= DIAS_CERCANOS &&
+            (exacto
+              ? Math.abs(libre(d) - suelto.anotado) <= CENTIMOS
+              : libre(d) >= suelto.anotado - CENTIMOS),
+        )
+        .sort((a, b) => distancia(a.fecha, suelto.fecha) - distancia(b.fecha, suelto.fecha))[0];
+      if (!destino) continue;
+      destino.otrosDias.push({ fecha: suelto.fecha, importe: suelto.anotado });
+      asignados.add(suelto.fecha);
+    }
+  }
+  return asignados;
 }
 
 /** Apunte de venta con tarjeta, sin comercial y sin beneficio hasta poner el PVD. */
