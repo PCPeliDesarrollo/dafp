@@ -5,6 +5,7 @@ import type { VentaRow } from "./dashboard-mock";
 import { getMetodoBreakdown } from "./albaran-parser";
 import { DIAS_CERCANOS, PREFIJO_TARJETA, descontarDelCuadre } from "./facturacion-comercio";
 import { EMPRESAS, type EmpresaKey } from "./empresa";
+import { ingresoPcpSinCoste } from "./pcp-cuotas";
 
 type Snapshot = {
   rows: VentaRow[] | null;
@@ -176,6 +177,7 @@ function createVentasStore(empresa: EmpresaKey) {
       ensureLoaded();
 
       // La «facturación comercio» del banco es del datáfono de FJV.
+      if (empresa === "pcp") rows = rows.map(ingresoPcpSinCoste);
       const descuento = table === "ventas" ? await prepararDescuento(rows) : null;
 
       const ids = rows.map((r) => r.id);
@@ -305,6 +307,7 @@ function createVentasStore(empresa: EmpresaKey) {
 
     /** Fija el PVD (coste) de un albarán y recalcula su beneficio (PVP total − PVD). */
     updatePvd: async (id: string, pvd: number) => {
+      if (empresa === "pcp") pvd = 0;
       const row = snapshot.rows?.find((r) => r.id === id);
       if (!row) throw new Error("Venta no encontrada");
       const beneficio = row.total_venta - pvd;

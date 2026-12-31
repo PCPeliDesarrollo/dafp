@@ -62,7 +62,7 @@ export function PcpCuotasImport({ onBack }: { onBack: () => void }) {
       <div className="min-w-0"><h3 className="font-semibold">Captura de cuotas PCP</h3><p className="text-xs text-muted-foreground">Todos los cobros usan la fecha de cabecera. El mes junto al cliente es informativo.</p></div>
       <Button variant="outline" disabled={pending || busy.current} onClick={onBack}>Volver a albaranes</Button>
     </div>
-    <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">0,00 € = <b>Tarjeta · importe pendiente</b>. No suma a ventas ni a TPV hasta conocer el importe real. Los importes visibles se contabilizan en efectivo. Esta captura no indica PVD: no se calcula beneficio.</div>
+    <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">0,00 € = <b>Tarjeta · importe pendiente</b>. No suma a ventas ni a TPV hasta conocer el importe real. Los importes visibles se contabilizan en efectivo. En PCP el PVD es 0 y el beneficio es el importe del ingreso.</div>
     <div className="rounded-xl border-2 border-dashed border-border p-5" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const file = e.dataTransfer.files[0]; if (file) void load(file); }}>
       <Label htmlFor="pcp-cuotas-image">Subir captura de cuotas</Label>
       <input id="pcp-cuotas-image" type="file" accept="image/png,image/jpeg,image/webp" className="mt-2 block w-full min-w-0 text-sm" disabled={pending || busy.current} onChange={(e) => { const file = e.target.files?.[0]; if (file) void load(file); e.target.value = ""; }} />

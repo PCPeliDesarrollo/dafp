@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Mostrar nombres y cuotas en albaranes PCP y verificar que no hay duplicados.
+- [x] Aplicar PVD cero a ingresos PCP existentes y nuevos, preservando FJV, y comprobar beneficio.
 - [x] Guardar bajas de OTMAN y RUBÉN y verificar su ausencia en Cobros por mes de noviembre.
 - [x] Mostrar fecha de registro de cada inquilino.
 - [x] Guardar baja mensual y ocultar inquilinos en los meses siguientes conservando su historial.

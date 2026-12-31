@@ -19,6 +19,10 @@ export const sumCuotas = (capture: CuotasCapture) =>
 export const cuotasTotalMatches = (capture: CuotasCapture) =>
   Math.round(sumCuotas(capture) * 100) === Math.round(capture.total * 100);
 
+export function ingresoPcpSinCoste(row: VentaRow): VentaRow {
+  return { ...row, pvd: 0, beneficio: row.total_venta };
+}
+
 // Identity uses the receipt date, client and quota period, never its amount or salesperson.
 // A corrected or overlapping capture updates the same quota instead of duplicating it.
 export function composeCuotas(capture: CuotasCapture, empleado: string): VentaRow[] {
@@ -36,10 +40,10 @@ export function composeCuotas(capture: CuotasCapture, empleado: string): VentaRo
       empleado,
       cliente: `${cuota.cliente} · ${cuota.periodo}${importe === 0 ? " · Tarjeta: importe pendiente" : ""}`,
       total_venta: importe,
-      // These captures contain no costs. Do not invent a margin or apply the bank-only 20% rule.
+      // PCP has no cost: the known income is the full benefit.
       pvp: null,
-      pvd: null,
-      beneficio: 0,
+      pvd: 0,
+      beneficio: importe,
       metodo_pago: importe === 0 ? "tpv" : "efectivo",
       efectivo_amount: importe,
       tpv_amount: 0,

@@ -646,13 +646,14 @@ export function SalesDashboard() {
     const stores = esGeneral ? EMPRESA_KEYS.map((k) => getVentasStore(k)) : [ventasStore];
     for (const s of stores) {
       try {
-        await s.updatePvd(id, pvd);
+        const costeGuardado = s === getVentasStore("pcp") ? 0 : pvd;
+        await s.updatePvd(id, costeGuardado);
         setKpiDetail((d) =>
           d
             ? {
                 ...d,
                 items: d.items.map((x) =>
-                  x.id === item.id ? { ...x, pvd, hasPvd: true } : x,
+                  x.id === item.id ? { ...x, pvd: costeGuardado, hasPvd: true } : x,
                 ),
               }
             : d,
@@ -673,6 +674,7 @@ export function SalesDashboard() {
   // ---- Detalle de KPIs: de dónde sale cada cantidad ----
   const rangoLabel = RANGOS.find((r) => r.key === rango)?.label ?? "";
   const ventaConcepto = (r: VentaRow) => {
+    if (String(r.id).startsWith("cuota-pcp-") && r.cliente) return `Cuota · ${r.cliente} · ${r.empleado}`;
     if (String(r.id).startsWith(PREFIJO_TARJETA)) return "Cobro con tarjeta según el banco";
     const num = String(r.id ?? "").replace(/^alb-/, "");
     return `Albarán ${num || "s/n"} · ${r.empleado}`;
@@ -1773,12 +1775,7 @@ export function SalesDashboard() {
         detail={kpiDetail}
         onOpenChange={(v) => !v && setKpiDetail(null)}
         onDelete={deleteKpiItem}
-        onSetPvd={setVentaPvd}
-        pvdSugerido={(it) =>
-          vista === "pcp" && (it.sourceId ?? it.id).startsWith("bank-")
-            ? Math.round(it.importe * 0.2 * 100) / 100
-            : undefined
-        }
+        onSetPvd={vista === "pcp" ? undefined : setVentaPvd}
       />
 
     </div>

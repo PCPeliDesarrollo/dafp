@@ -22,7 +22,8 @@ type Metodo = "efectivo" | "tpv" | "banco";
 const EMPLEADOS = ["Ainhoa", "Cristina", "Tomás", "Otros"];
 
 export function IngresoManualForm() {
-  const ventasStore = getVentasStore(useEmpresa());
+  const empresa = useEmpresa();
+  const ventasStore = getVentasStore(empresa);
   const [monto, setMonto] = useState("");
   const [coste, setCoste] = useState("");
   const [concepto, setConcepto] = useState("");
@@ -55,7 +56,7 @@ export function IngresoManualForm() {
       return;
     }
     // Sin coste indicado => PVD 0, así el beneficio es el importe completo.
-    const pvd = coste.trim() ? Number(coste.replace(",", ".")) : 0;
+    const pvd = empresa === "pcp" ? 0 : coste.trim() ? Number(coste.replace(",", ".")) : 0;
     if (!Number.isFinite(pvd) || pvd < 0) {
       toast.error("El coste (PVD) no es válido");
       return;
@@ -187,11 +188,12 @@ export function IngresoManualForm() {
               inputMode="decimal"
               placeholder="Déjalo vacío si no hay coste"
               value={coste}
+              disabled={empresa === "pcp"}
               onChange={(e) => setCoste(e.target.value)}
               className="mt-1"
             />
             <p className="mt-1 text-[11px] text-muted-foreground">
-              Si lo rellenas, el beneficio se calcula como importe − coste.
+              {empresa === "pcp" ? "En PCP el PVD es 0 y el beneficio es todo el ingreso." : "Si lo rellenas, el beneficio se calcula como importe − coste."}
             </p>
           </div>
           <div className="sm:col-span-2 rounded-lg border border-border/60 bg-muted/20 p-3">

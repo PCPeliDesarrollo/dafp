@@ -479,9 +479,10 @@ export function SalesCalendar({
                           className="flex items-center justify-between gap-2 rounded-md border border-border/30 bg-background/20 px-2 py-1.5 text-xs"
                         >
                           <div className="min-w-0 flex-1">
-                            <div className="truncate font-mono text-[10px] text-muted-foreground">
-                              {r.id}
+                            <div className="text-[11px] font-medium break-words">
+                              {r.id.startsWith("cuota-pcp-") && r.cliente ? r.cliente : r.id}
                             </div>
+                            {!r.id.startsWith("cuota-pcp-") && r.cliente && <div className="text-[11px] break-words">{r.cliente}</div>}
                             <div className="truncate text-[11px]">{r.empleado}</div>
                             <div className="mt-0.5 flex flex-wrap gap-1 text-[9px] tabular-nums">
                               {bd.efectivo > 0 && (
