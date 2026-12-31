@@ -41,6 +41,7 @@ export type Database = {
           trimestre: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           anio: number
           aplica_agua_residual?: boolean
@@ -64,7 +65,7 @@ export type Database = {
           quien_cobra?: string | null
           total_a_cobrar?: number
           total_luz?: number
-          trimestre?: number | null
+          trimestre?: never
           updated_at?: string
         }
         Update: {
@@ -90,7 +91,7 @@ export type Database = {
           quien_cobra?: string | null
           total_a_cobrar?: number
           total_luz?: number
-          trimestre?: number | null
+          trimestre?: never
           updated_at?: string
         }
         Relationships: [
@@ -114,6 +115,7 @@ export type Database = {
           precio_kw: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           anio: number
           created_at?: string
@@ -156,6 +158,7 @@ export type Database = {
           precio_kw: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           baja_desde?: string | null
           cobra_suministros?: boolean
@@ -209,6 +212,7 @@ export type Database = {
           monto: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           concepto?: string
           created_at?: string
@@ -248,6 +252,7 @@ export type Database = {
           notas: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           anio: number
           codigo?: string | null
@@ -286,6 +291,7 @@ export type Database = {
           referencia: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           categoria?: string
           concepto?: string
@@ -322,6 +328,7 @@ export type Database = {
           referencia: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           categoria?: string
           concepto?: string
@@ -354,6 +361,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -390,6 +398,7 @@ export type Database = {
           tpv_amount: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           banco_amount?: number | null
           beneficio?: number
@@ -450,6 +459,7 @@ export type Database = {
           tpv_amount: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           banco_amount?: number | null
           beneficio?: number
