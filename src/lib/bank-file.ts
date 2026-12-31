@@ -46,6 +46,7 @@ async function parseXlsx(file: File, fileName: string): Promise<BankImportResult
   // Aggregate across every sheet (in case the bank splits by month)
   const merged: BankExpense[] = [];
   const mergedIncomes: BankIncome[] = [];
+  const cardIncomes: BankIncome[] = [];
   let ignoredCard = 0;
   let totalRows = 0;
   let sinFecha = 0;
@@ -67,6 +68,7 @@ async function parseXlsx(file: File, fileName: string): Promise<BankImportResult
     merged.push(...res.expenses);
     mergedIncomes.push(...res.incomes);
     ignoredCard += res.ignoredCard;
+    cardIncomes.push(...res.cardIncomes);
     sinFecha += res.sinFecha;
     ignoredNota += res.ignoredNota ?? 0;
     totalRows += res.totalRows;
@@ -75,6 +77,7 @@ async function parseXlsx(file: File, fileName: string): Promise<BankImportResult
     expenses: merged,
     incomes: mergedIncomes,
     ignoredCard,
+    cardIncomes,
     ignoredPositives: ignoredCard,
     ignoredNota,
     sinFecha,
@@ -92,6 +95,7 @@ async function parsePdf(file: File, fileName: string): Promise<BankImportResult>
   const lines = text.split(/\r?\n/);
   const expenses: BankExpense[] = [];
   const incomes: BankIncome[] = [];
+  const cardIncomes: BankIncome[] = [];
   let ignoredCard = 0;
   let totalRows = 0;
   lines.forEach((raw, i) => {
@@ -117,10 +121,12 @@ async function parsePdf(file: File, fileName: string): Promise<BankImportResult>
       .replace(/[^a-z0-9|\-.]/g, "_");
     const item = { fecha, monto: Math.abs(monto), concepto, referencia };
     if (monto < 0) expenses.push(item);
-    else if (isCardIncome(concepto)) ignoredCard++;
-    else incomes.push(item);
+    else if (isCardIncome(concepto)) {
+      ignoredCard++;
+      cardIncomes.push(item);
+    } else incomes.push(item);
   });
-  return { expenses, incomes, ignoredCard, ignoredPositives: ignoredCard, sinFecha: 0, totalRows };
+  return { expenses, incomes, cardIncomes, ignoredCard, ignoredPositives: ignoredCard, sinFecha: 0, totalRows };
 }
 
 

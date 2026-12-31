@@ -43,6 +43,7 @@ import { CsvImportDialog } from "./CsvImportDialog";
 import { toast } from "sonner";
 import { SalesCalendar } from "./SalesCalendar";
 import { OcrPasteZone } from "./OcrPasteZone";
+import { PREFIJO_TARJETA } from "@/lib/facturacion-comercio";
 import { SectionErrorBoundary } from "./SectionErrorBoundary";
 import { GastosCashForm } from "./GastosCashForm";
 import { IngresoManualForm } from "./IngresoManualForm";
@@ -672,6 +673,7 @@ export function SalesDashboard() {
   // ---- Detalle de KPIs: de dónde sale cada cantidad ----
   const rangoLabel = RANGOS.find((r) => r.key === rango)?.label ?? "";
   const ventaConcepto = (r: VentaRow) => {
+    if (String(r.id).startsWith(PREFIJO_TARJETA)) return "Cobro con tarjeta según el banco";
     const num = String(r.id ?? "").replace(/^alb-/, "");
     return `Albarán ${num || "s/n"} · ${r.empleado}`;
   };
@@ -712,7 +714,7 @@ export function SalesDashboard() {
         mp === "banco"
           ? "Movimientos contados en positivo como cobro por transferencia/banco (nota BANCO en el albarán o ingreso importado del extracto)."
           : mp === "tpv"
-            ? "Importes cobrados con tarjeta (nota TPV en el albarán), sumados por encima del efectivo."
+            ? "Importes cobrados con tarjeta: nota TPV en el albarán y cobros del banco que no estaban anotados."
             : "Parte del albarán cobrada en efectivo (TOTAL del albarán menos lo anotado como TPV/BANCO).",
       total: desglosePago[mp].ingreso,
       items,

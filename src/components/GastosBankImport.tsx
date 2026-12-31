@@ -15,6 +15,7 @@ import { getVentasStore, useVentasImport } from "@/lib/ventas-store";
 import { useEmpresa } from "@/lib/empresa";
 import type { VentaRow } from "@/lib/dashboard-mock";
 import { toast } from "sonner";
+import { TarjetaCuadre } from "@/components/TarjetaCuadre";
 import { cn } from "@/lib/utils";
 
 const eur = new Intl.NumberFormat("es-ES", {
@@ -201,6 +202,7 @@ export function GastosBankImport() {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        {empresa === "fjv" && !preview && <TarjetaCuadre />}
         {!preview && (
           <label
             className={cn(
@@ -216,7 +218,7 @@ export function GastosBankImport() {
             <p className="text-xs text-muted-foreground">
               Los cargos (negativos) entran como Gastos Tienda (Banco) y los
               ingresos como ventas (Banco). Solo se ignoran los cobros con
-              tarjeta/TPV, que ya se anotan a mano.
+              tarjeta/TPV{empresa === "fjv" ? ": esos se cuadran con el botón de arriba" : ", que ya se anotan a mano"}.
             </p>
             <input
               type="file"

@@ -14,6 +14,8 @@ export type BankImportResult = {
   incomes: BankIncome[];
   /** Abonos ignorados por ser cobros con tarjeta/TPV (ya contabilizados). */
   ignoredCard: number;
+  /** Esos cobros con tarjeta, para cuadrarlos con los albaranes. */
+  cardIncomes: BankIncome[];
   ignoredPositives: number;
   /** Apuntes ignorados por nota manual ("NO RESTAR", "no contar"…). */
   ignoredNota?: number;
@@ -175,6 +177,7 @@ export function parseBankCsv(text: string, fileName: string): BankImportResult {
 
   const expenses: BankExpense[] = [];
   const incomes: BankIncome[] = [];
+  const cardIncomes: BankIncome[] = [];
   let ignoredCard = 0;
   let sinFecha = 0;
   let ignoredNota = 0;
@@ -238,6 +241,7 @@ export function parseBankCsv(text: string, fileName: string): BankImportResult {
       expenses.push(item);
     } else if (isCardIncome(concepto)) {
       ignoredCard++;
+      cardIncomes.push(item);
     } else {
       incomes.push(item);
     }
@@ -247,6 +251,7 @@ export function parseBankCsv(text: string, fileName: string): BankImportResult {
     expenses,
     incomes,
     ignoredCard,
+    cardIncomes,
     ignoredPositives: ignoredCard,
     ignoredNota,
     sinFecha,
