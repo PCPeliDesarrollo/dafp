@@ -195,6 +195,13 @@ export function TarjetaCuadre() {
                           <span className="block text-muted-foreground">
                             Banco {eur.format(d.banco)} · Ya anotado {eur.format(d.anotado)}
                           </span>
+                          {d.pvd != null && (
+                            <span className="block font-medium text-destructive">
+                              {d.accion === "quitar"
+                                ? `Al quitarlo se borra también su PVD de ${eur.format(d.pvd)}: comprueba que el coste esté en el albarán.`
+                                : `Se conserva su PVD de ${eur.format(d.pvd)}: revisa que siga valiendo.`}
+                            </span>
+                          )}
                           {(revision.enPcp.get(d.fecha) ?? 0) > 0 && (
                             <span className="block text-muted-foreground">
                               Ojo: PCP tiene {eur.format(revision.enPcp.get(d.fecha) ?? 0)} con
